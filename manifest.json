@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "vollumc.sd-card",
+  "name": "SD Card",
+  "version": "1.0.0",
+  "author": "vollumc",
+  "license": "MIT",
+  "description": "Shows an eject button in the bar while a card is in the built-in SD reader.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "SdCard.qml"
+  },
+  "barWidget": {
+    "displayName": "SD Card",
+    "description": "Appears when a card is in the built-in reader; click to unmount and eject, right-click to open it.",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
