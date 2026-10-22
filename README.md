@@ -23,7 +23,7 @@ in your built-in SD card reader.
 ## Install
 
 ```bash
-omarchy plugin add https://github.com/<you>/omarchy-sd-card.git --enable --yes
+omarchy plugin add https://github.com/vollumc/omarchy-sd-card.git --enable --yes
 ```
 
 Plugins run as unsandboxed code inside `omarchy-shell`. Drop `--enable --yes`
