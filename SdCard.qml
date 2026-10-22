@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Io
 import qs.Ui
 
-// Eject button for the built-in SD reader (/dev/mmcblk0).
+// Eject button for a built-in SD card reader (default /dev/mmcblk0).
 //
 // Hidden until a card is present. Left click unmounts every partition on the
 // card, then powers the device down; if nothing is mounted it mounts them
@@ -12,12 +12,20 @@ BarWidget {
   id: root
   moduleName: "vollumc.sd-card"
 
-  readonly property string device: "/dev/mmcblk0"
+  // The reader's whole-disk device, from the `device` setting. Only a plain
+  // /dev/<name> is accepted (mmcblk0, sda, ...); anything else falls back to
+  // the default, so a typo in shell.json can never reach a command line.
+  readonly property string defaultDevice: "/dev/mmcblk0"
+  readonly property string configuredDevice: String(setting("device", defaultDevice))
+  readonly property string device: /^\/dev\/[A-Za-z0-9]+$/.test(configuredDevice) ? configuredDevice : defaultDevice
+  readonly property string diskName: device.substring(5)
 
   property bool present: false
   property bool busy: false
   // Mount points of the card's partitions, one per entry.
   property var mounts: []
+  // Partition names (e.g. mmcblk0p1, sda1), mounted or not.
+  property var parts: []
   property string label: ""
 
   readonly property bool mounted: mounts.length > 0
@@ -52,27 +60,35 @@ BarWidget {
   function parse(text) {
     var lines = String(text).split("\n").filter(function(l) { return l.length > 0 })
     var found = []
+    var names = []
     var name = ""
     for (var i = 0; i < lines.length; i++) {
       var f = lines[i].split(" ")
-      // First line is the disk itself; partitions follow.
-      if (f[0] !== "mmcblk0" && f[1]) found.push(decodeEscapes(f[1]))
-      if (f[0] !== "mmcblk0" && f[2] && name === "") name = decodeEscapes(f[2])
+      // The disk itself is listed too; only its partitions matter.
+      if (f[0] === diskName) continue
+      names.push(f[0])
+      if (f[1]) found.push(decodeEscapes(f[1]))
+      if (f[2] && name === "") name = decodeEscapes(f[2])
     }
     present = lines.length > 0
+    parts = names
     mounts = found
     label = name
   }
 
+  // The script gets the disk name and partition names as arguments, never
+  // spliced into the command text.
   function eject() {
     if (busy) return
     busy = true
     action.command = ["sh", "-c",
-      "for p in /dev/mmcblk0p*; do udisksctl unmount -b \"$p\" >/dev/null 2>&1; done; " +
-      "if grep -qs '^/dev/mmcblk0' /proc/mounts; then " +
+      "disk=$1; shift; " +
+      "for p in \"$@\"; do udisksctl unmount -b \"/dev/$p\" >/dev/null 2>&1; done; " +
+      "if grep -qs \"^/dev/$disk\" /proc/mounts; then " +
       "notify-send -u critical 'SD card' 'Could not unmount, something is still using it'; " +
-      "else udisksctl power-off -b /dev/mmcblk0 >/dev/null 2>&1; " +
-      "notify-send 'SD card' 'Safe to remove'; fi"]
+      "else udisksctl power-off -b \"/dev/$disk\" >/dev/null 2>&1; " +
+      "notify-send 'SD card' 'Safe to remove'; fi",
+      "sh", diskName].concat(parts)
     action.running = true
   }
 
@@ -80,7 +96,8 @@ BarWidget {
     if (busy) return
     busy = true
     action.command = ["sh", "-c",
-      "for p in /dev/mmcblk0p*; do udisksctl mount -b \"$p\" >/dev/null 2>&1; done"]
+      "for p in \"$@\"; do udisksctl mount -b \"/dev/$p\" >/dev/null 2>&1; done",
+      "sh"].concat(parts)
     action.running = true
   }
 

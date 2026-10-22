@@ -17,6 +17,18 @@
     "description": "Appears when a card is in the built-in reader; click to unmount and eject, right-click to open it.",
     "category": "System",
     "allowMultiple": false,
-    "defaultSection": "right"
+    "defaultSection": "right",
+    "defaults": {
+      "device": "/dev/mmcblk0"
+    },
+    "schema": [
+      {
+        "key": "device",
+        "type": "string",
+        "label": "Card reader device",
+        "description": "Whole-disk device of the SD reader, e.g. /dev/mmcblk0 or /dev/sda. Check with lsblk.",
+        "defaultValue": "/dev/mmcblk0"
+      }
+    ]
   }
 }
