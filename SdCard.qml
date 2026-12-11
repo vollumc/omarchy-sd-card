@@ -17,8 +17,15 @@ BarWidget {
   // the default, so a typo in shell.json can never reach a command line.
   readonly property string defaultDevice: "/dev/mmcblk0"
   readonly property string configuredDevice: String(setting("device", defaultDevice))
-  readonly property string device: /^\/dev\/[A-Za-z0-9]+$/.test(configuredDevice) ? configuredDevice : defaultDevice
-  readonly property string diskName: device.substring(5)
+  // Several devices may be given, comma separated (a two-slot USB reader shows
+  // up as two disks, e.g. /dev/sda,/dev/sdb). Empty slots (size 0) are ignored.
+  readonly property var devices: {
+    var list = configuredDevice.split(",").map(function(d) { return d.trim() })
+    var ok = list.length > 0 && list.every(function(d) { return /^\/dev\/[A-Za-z0-9]+$/.test(d) })
+    return (ok ? list : [defaultDevice]).map(function(d) { return d.substring(5) })
+  }
+  // The disk that currently holds a card (first non-empty one).
+  property string diskName: ""
 
   property bool present: false
   property bool busy: false
@@ -34,18 +41,17 @@ BarWidget {
   implicitWidth: present ? button.implicitWidth : 0
   implicitHeight: button.implicitHeight
 
-  // Only the card's own partitions are listed: -r raw, -n no header, -l list.
-  // Fields are NAME, MOUNTPOINT, LABEL; MOUNTPOINT may contain spaces, so the
-  // raw output (which escapes them as \x20) is decoded below.
+  // All block devices are listed (-r raw, -n no header) and filtered in
+  // parse(), so a missing device is never an error. Fields are NAME, PKNAME,
+  // SIZE, TYPE, MOUNTPOINT, LABEL; empty fields stay in place, and spaces in
+  // MOUNTPOINT/LABEL are escaped as \x20 and decoded below.
   Process {
     id: probe
-    command: ["lsblk", "-rn", "-o", "NAME,MOUNTPOINT,LABEL", root.device]
+    command: ["lsblk", "-rn", "-b", "-o", "NAME,PKNAME,SIZE,TYPE,MOUNTPOINT,LABEL"]
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: root.parse(text)
     }
-    // A missing device makes lsblk exit non-zero with empty output.
-    onExited: function(code) { if (code !== 0) root.parse("") }
   }
 
   Process {
@@ -58,19 +64,27 @@ BarWidget {
   }
 
   function parse(text) {
-    var lines = String(text).split("\n").filter(function(l) { return l.length > 0 })
+    var rows = String(text).split("\n").filter(function(l) { return l.length > 0 }).map(function(l) { return l.split(" ") })
+    // A reader slot with no card reports a size of 0; that is not a card.
+    var disk = ""
+    for (var i = 0; i < rows.length && disk === ""; i++) {
+      if (rows[i][3] === "disk" && devices.indexOf(rows[i][0]) >= 0 && Number(rows[i][2]) > 0) disk = rows[i][0]
+    }
     var found = []
     var names = []
     var name = ""
-    for (var i = 0; i < lines.length; i++) {
-      var f = lines[i].split(" ")
-      // The disk itself is listed too; only its partitions matter.
-      if (f[0] === diskName) continue
+    for (var k = 0; k < rows.length && disk !== ""; k++) {
+      var f = rows[k]
+      var isPart = f[3] === "part" && f[1] === disk
+      // A card with no partition table carries its filesystem on the disk.
+      var isBare = f[0] === disk && f[4]
+      if (!isPart && !isBare) continue
       names.push(f[0])
-      if (f[1]) found.push(decodeEscapes(f[1]))
-      if (f[2] && name === "") name = decodeEscapes(f[2])
+      if (f[4]) found.push(decodeEscapes(f[4]))
+      if (f[5] && name === "") name = decodeEscapes(f[5])
     }
-    present = lines.length > 0
+    diskName = disk
+    present = disk !== ""
     parts = names
     mounts = found
     label = name

@@ -9,6 +9,16 @@ for each release.
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-12-11
+
+### Added
+- `device` can list several disks, comma separated (e.g. `/dev/sda,/dev/sdb`),
+  for multi-slot USB card readers that show one disk per slot.
+
+### Changed
+- Empty reader slots (size 0) are no longer treated as a card.
+- The card's disk is now found on each poll instead of being fixed.
+
 ## [1.0.0] — 2026-10-21
 
 First public release.
