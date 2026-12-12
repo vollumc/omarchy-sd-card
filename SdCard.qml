@@ -100,7 +100,7 @@ BarWidget {
       "for p in \"$@\"; do udisksctl unmount -b \"/dev/$p\" >/dev/null 2>&1; done; " +
       "if grep -qs \"^/dev/$disk\" /proc/mounts; then " +
       "notify-send -u critical 'SD card' 'Could not unmount, something is still using it'; " +
-      "else udisksctl power-off -b \"/dev/$disk\" >/dev/null 2>&1; " +
+      "else case \"$disk\" in mmcblk*) udisksctl power-off -b \"/dev/$disk\" >/dev/null 2>&1;; esac; sync; " +
       "notify-send 'SD card' 'Safe to remove'; fi",
       "sh", diskName].concat(parts)
     action.running = true

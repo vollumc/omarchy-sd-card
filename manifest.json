@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "vollumc.sd-card",
   "name": "SD Card",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "author": "vollumc",
   "license": "MIT",
   "description": "Shows an eject button in the bar while a card is in the built-in SD reader.",

@@ -9,6 +9,13 @@ for each release.
 
 ## [Unreleased]
 
+## [1.1.1] — 2026-12-11
+
+### Fixed
+- Ejecting a card in a USB reader no longer powers off the whole reader, which
+  made it vanish until replugged (and took other slots with it). USB disks are
+  now unmounted and synced only; power-off is kept for built-in `mmcblk` slots.
+
 ## [1.1.0] — 2026-12-11
 
 ### Added
